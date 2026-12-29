@@ -25,6 +25,23 @@ class TestReport(object):
         expected = '\033[92m ✓ a feature is working\033[0m'
         assert expected in result.stdout.str()
 
+    def test_collect_only_preserves_nodeids(self, testdir):
+        testdir.makepyfile(test_example="""
+            def test_function():
+                pass
+
+            class TestGroup:
+                def test_method(self):
+                    "Method description"
+        """)
+
+        result = testdir.runpytest('--pspec', '--collect-only', '-q')
+
+        result.stdout.fnmatch_lines([
+            'test_example.py::test_function',
+            'test_example.py::TestGroup::test_method',
+        ])
+
     def test_should_not_modify_nodeid_when_disabled_test(self, testdir):
         testdir.makepyfile("""
             def test_a_feature_is_working():

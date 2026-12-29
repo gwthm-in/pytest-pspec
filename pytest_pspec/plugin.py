@@ -63,7 +63,7 @@ def _format_parametrized_test_name(function_name, callspec):
 
 
 def pytest_collection_modifyitems(config, items):
-    if not config.option.pspec:
+    if not config.option.pspec or config.option.collectonly:
         return
     
     for item in items:
