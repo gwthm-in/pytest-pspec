@@ -62,21 +62,30 @@ def _format_parametrized_test_name(function_name, callspec):
     return clean_name
 
 
+def _doc_summary(node):
+    """Use the first nonblank line and leave the explanation out of reports."""
+    for line in (node.__doc__ or '').splitlines():
+        if line.strip():
+            return line.strip()
+    return None
+
+
 def pytest_collection_modifyitems(config, items):
     if not config.option.pspec:
         return
     
     for item in items:
         node = item.obj
+        summary = _doc_summary(node)
         parent = item.parent.obj
         node_parts = item.nodeid.split('::')
         
         # Check if this is a parametrized test
         if hasattr(item, "callspec") and item.callspec:
             # If there's a docstring, try to format it with parameters
-            if node.__doc__:
+            if summary:
                 try:
-                    node_str = node.__doc__.format(**item.callspec.params)
+                    node_str = summary.format(**item.callspec.params)
                 except (KeyError, ValueError):
                     # If formatting fails, fall back to better parametrized format
                     node_str = _format_parametrized_test_name(node.__name__, item.callspec)
@@ -85,16 +94,16 @@ def pytest_collection_modifyitems(config, items):
                 node_str = _format_parametrized_test_name(node.__name__, item.callspec)
         else:
             # Regular test (not parametrized)
-            node_str = node.__doc__ or node_parts[-1]
+            node_str = summary or node_parts[-1]
 
         mode_str = node_parts[0]
         klas_str = ''
         node_parts_length = len(node_parts)
 
         if node_parts_length > 3:
-            klas_str = parent.__doc__ or node_parts[-3]
+            klas_str = _doc_summary(parent) or node_parts[-3]
         elif node_parts_length > 2:
-            klas_str = parent.__doc__ or node_parts[-2]
+            klas_str = _doc_summary(parent) or node_parts[-2]
 
         item._nodeid = '::'.join([mode_str, klas_str, node_str])
 
