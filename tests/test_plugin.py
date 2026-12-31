@@ -153,6 +153,48 @@ class TestReport(object):
         expected = '\033[92m ✓ must return as header\033[0m'
         assert expected in result.stdout.str()
 
+    def test_uses_first_nonblank_docstring_line(self, testdir):
+        testdir.makepyfile("""
+            import pytest
+
+            def test_simple():
+                '''
+                displays a summary
+
+                Additional details.
+                '''
+
+            @pytest.mark.parametrize("value", [42])
+            def test_with_parameter(value):
+                '''shows {value}
+                Extra notes with {unrelated} braces.
+                '''
+        """)
+        result = testdir.runpytest('--pspec')
+        result.assert_outcomes(passed=2)
+        output = result.stdout.str()
+        assert 'displays a summary' in output
+        assert 'shows 42' in output
+        assert 'Additional details' not in output
+        assert 'Extra notes' not in output
+
+    def test_uses_class_summary_and_skips_blank_docstrings(self, testdir):
+        testdir.makepyfile("""
+            class TestSomething:
+                '''Short description
+                Long explanation
+                '''
+
+                def test_blank_summary(self):
+                    '   '
+        """)
+        result = testdir.runpytest('--pspec')
+        result.assert_outcomes(passed=1)
+        output = result.stdout.str()
+        assert 'Short description' in output
+        assert 'Long explanation' not in output
+        assert 'blank summary' in output
+
     def test_should_print_func_name_if_doc_is_not_present(self, testdir):
         testdir.makepyfile("""
             def test_a_feature_is_working():
